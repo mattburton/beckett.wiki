@@ -17,26 +17,26 @@
 - `add_or_update_recurring_message` - upsert a recurring message by name. This allows you to configure a recurring message and then update it as necessary over time - update the cron expression, the stream name or message itself.
 - `add_or_update_subscription` - upsert a subscription in a group by name. This is used internally by the subscription bootstrapping startup sequence.
 - `append_to_stream` - when using the Beckett message store this is the function that is called when you append to a stream. It accepts similar arguments to the version you'd call in code - stream name, expected version, and an array of one or more messages to append to that stream. The first step is to lock the stream so that it's not being updated by any other callers. Then we establish the current version of the stream in order to perform optimistic concurrency checks as dictated by the expected version. If the expectation is that the stream does not exist, and the stream version is greater than zero, an error will be raised. If the expectation is only that the stream exists - not that it's at a specific version - and the current version is zero then an error will occur. If we expect that the stream is at a specific version and that version doesn't match, error. Finally the option `Any` means that the stream could be started or appended to during this call - we don't care either way. The message(s) are then written to the database in the order they were supplied, with an incrementing stream version applied to each accordingly. A Postgres notification is sent to notify listeners that new messages are available in the message store, and the new version of the stream is returned to the caller. If you are not using Postgres notifications then the `pg_notify` call is effectively a no-op since there are no listeners at that point.
-- `cancel_scheduled_message`
-- `ensure_checkpoint_exists`
-- `get_next_uninitialized_subscription`
-- `get_recurring_messages_to_deliver`
-- `get_scheduled_messages_to_deliver`
-- `get_subscription_failed_count`
-- `get_subscription_lag`
-- `get_subscription_retry_count`
-- `lock_checkpoint`
-- `read_global_stream`
-- `read_stream`
-- `record_checkpoint`
-- `record_checkpoints`
-- `record_retry_event`
-- `reserve_checkpoint`
-- `reserve_next_available_checkpoint`
-- `reserve_next_available_retry`
-- `schedule_message`
-- `set_subscription_to_initialized`
-- `stream_category`
-- `stream_hash`
-- `update_checkpoint_status`
-- `update_recurring_message_next_occurrence`
+- `cancel_scheduled_message` - cancel a previously scheduled message. This is useful for workflows that "time out" - i.e. there's some point in the future where you need to take additional steps if some criteria hasn't been met by then. If the user hasn't taken a required step in a certain period of time, send them an email reminder, that sort of thing. Schedule a message to check if they performed the required action at that time. If they perform the action before time is up, cancel the scheduled message so you don't waste any time processing that as well.
+- `ensure_checkpoint_exists` - this is used internally during subscription bootstrapping to ensure that the `$global` checkpoint exists for each group.
+- `get_next_uninitialized_subscription` - internal function used by the subscription initialization process that fetches the next subscription to initialize as it works through all uninitialized subscriptions.
+- `get_recurring_messages_to_deliver` - retrieve recurring messages that are due to be sent based on the `next_occurrence` timestamp that was calculated from the `cron_expression` when the recurring message was created or updated via `update_recurring_message_next_occurrence`
+- `get_scheduled_messages_to_deliver` - retrieve scheduled messages that are due to be sent based on their `deliver_at` timestamp
+- `get_subscription_failed_count` - metrics query - number of failed checkpoints across all groups
+- `get_subscription_lag` - metrics query - number of lagging checkpoints across all groups
+- `get_subscription_retry_count` - metrics query - number of active retries across all groups
+- `lock_checkpoint` - lock a specific checkpoint to ensure it is not being updated by anyone else
+- `read_global_stream` - read the next batch of messages from the message store using the global position, i.e. the "global stream" of all messages. The global stream is read per subscription group, with the `$global` checkpoint tracking the current global position for that group. In this manner subscription groups can come and go and be at different global positions based on when they came online.
+- `read_stream` - read a message stream in order in it's entirety or using various criteria - starting / ending stream position, starting / ending global position, forwards or backwards, count of messages to read. A common pattern is reading the last message of the stream so you don't need to read the whole thing, in which case you'd read the stream backwards for a count of 1. In code this can be achieved using the helper `ReadOptions.Last()` as the options parameter of the `ReadStream` call.
+- `record_checkpoint` - upsert an individual checkpoint
+- `record_checkpoints` - bulk upsert of checkpoints
+- `record_retry_event` - record a retry event - attempts, manual retries, etc...
+- `reserve_checkpoint` - reserve a specific checkpoint for processing if it's not already reserved. This will set the status to `reserved` and the `reserved_until` timestamp to the appropriate value.
+- `reserve_next_available_checkpoint` - reserve any available checkpoint for a given subscription group where the status is `lagging` for processing. This will set the status to `reserved` and the `reserved_until` timestamp to the appropriate value.
+- `reserve_next_available_retry` - reserve any available retry for a given subscription group where the status is `started`, `scheduled`, `manual_retry_requested` or `manual_retry_failed` for processing. This will set the status to `reserved` and the `reserved_until` timestamp to the appropriate value.
+- `schedule_message` - schedule a message for the future by specifying the stream name it will be appended to and information about the message itself - type, data, and metadata. By storing the resulting UUID identifier as appropriate you can then optionally cancel this scheduled message at a later time if necessary.
+- `set_subscription_to_initialized` - internal function to set a subscription to initialized once that process is complete.
+- `stream_category` - utility function to parse a stream name and split on the first dash character in the value which is considered the "category" of the stream. Example: `Order-1234` - the category is "Order" and the ID of the stream (and usually the order itself) is "1234".
+- `stream_hash` - utility function to determine a 64-bit number that is a hash of a given stream name. This is used as the value to take an advisory lock when appending messages to a stream.
+- `update_checkpoint_status` - 
+- `update_recurring_message_next_occurrence` - update the `next_occurrence` of a recurring message after processing an occurrence based on the `cron_expression`. The next occurrence timestamp is calculated by Beckett in the application tier using a library called [Cronos](https://github.com/HangfireIO/Cronos) and then supplied as an argument to this function.
