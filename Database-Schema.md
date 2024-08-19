@@ -1,6 +1,4 @@
-# Database Schema
-
-### Tables
+## Tables
 
 - `checkpoints` - tracks the progression of all the checkpoints in the system. Checkpoints belong to a subscription group, and subscription checkpoints are tracked by stream. System checkpoints - `$global` - are distinguished by the `$` prefix for the name or stream name. The `stream_version` indicates the max currently known position of the stream that the checkpoint refers to, whereas the `stream_position` is the current max position Beckett has processed. As Beckett gets caught up processing the stream these two values will converge. A checkpoint where the stream position is behind the stream version will be in a status of `lagging`. In order to avoid issues with long-running transactions checkpoints are reserved for processing - `status = 'reserved'` and reservations will timeout - `reserved_until` - after a period of time dictated by the subscription option `ReservationTimeout`, which defaults to 5 minutes. A secondary process runs on an interval configured by the subscription option `ReservationRecoveryInterval` to recover any reservations that have expired and make them available for processing once again.
 - `messages` - when using Beckett as a message store this is where messages will be persisted. Messages are written to streams identified by a `stream_name`. They have a `global_position` that is their position within the entire log as well as a `stream_position` which is their position within the stream they were written to. Message data and metadata are stored as `jsonb`.
