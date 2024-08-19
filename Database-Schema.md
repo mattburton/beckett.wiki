@@ -1,6 +1,4 @@
-# How It Works
-
-## Database Schema
+# Database Schema
 
 ### Tables
 
