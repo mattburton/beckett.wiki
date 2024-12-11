@@ -1,5 +1,3 @@
-### How It Works
-
 ```mermaid
 sequenceDiagram
     participant Message Store
